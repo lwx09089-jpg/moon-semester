@@ -303,3 +303,62 @@ pub fn expand_courses(
   }
 }
 
+///|
+/// Find every pair of courses that collide: same weekday,
+/// overlapping period ranges, and at least one shared week.
+/// A 单周 course and a 双周 course at the same time do NOT collide,
+/// which is exactly the case students get wrong by eye.
+pub fn find_conflicts(courses : Array[Course]) -> Array[Conflict] {
+  let conflicts : Array[Conflict] = []
+  let mut i = 0
+  while i < courses.length() {
+    let mut j = i + 1
+    while j < courses.length() {
+      let a = courses[i]
+      let b = courses[j]
+      let same_day = a.weekday == b.weekday
+      let periods_overlap = a.first_period <= b.last_period &&
+        b.first_period <= a.last_period
+      if same_day && periods_overlap {
+        let shared : Array[Int32] = []
+        let mut k = 0
+        while k < a.weeks.length() {
+          if contains_int(b.weeks, a.weeks[k]) &&
+            !contains_int(shared, a.weeks[k]) {
+            shared.push(a.weeks[k])
+          }
+          k = k + 1
+        }
+        if shared.length() > 0 {
+          sort_ints(shared)
+          conflicts.push(Conflict::{
+            first: a.name,
+            second: b.name,
+            weekday: a.weekday,
+            weeks: shared,
+          })
+        }
+      }
+      j = j + 1
+    }
+    i = i + 1
+  }
+  conflicts
+}
+
+///|
+/// One-line human-readable summary of an event, used by the
+/// example program: "2026-09-08 周二 10:00-10:45 高等数学 @教3-201 （第1周）"
+pub fn event_to_string(event : Event) -> String {
+  let weekday_name = match event.weekday {
+    1 => "周一"
+    2 => "周二"
+    3 => "周三"
+    4 => "周四"
+    5 => "周五"
+    6 => "周六"
+    7 => "周日"
+    _ => "周?"
+  }
+  "\{date_to_string(event.date)} \{weekday_name} \{time_to_string(event.start)}-\{time_to_string(event.finish)} \{event.course_name} @\{event.location} （第\{event.week}周）"
+}
