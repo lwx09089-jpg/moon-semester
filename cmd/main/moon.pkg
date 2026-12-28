@@ -1,0 +1,5 @@
+import {
+  "lwx09089-jpg/moon-semester" @lib,
+}
+
+pkgtype(kind: "executable")
