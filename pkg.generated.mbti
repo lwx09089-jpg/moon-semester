@@ -1,0 +1,119 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "lwx09089-jpg/moon-semester"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub const MAX_PERIOD : Int32 = 20
+
+pub const MAX_WEEK : Int32 = 30
+
+pub const VERSION : String = "0.1.0"
+
+pub fn date_add_days(Date, Int32) -> Date
+
+pub fn date_to_string(Date) -> String
+
+pub fn days_in_month(Int32, Int32) -> Int32
+
+pub fn default_periods() -> Array[PeriodTime]
+
+pub fn escape_ics_text(String) -> String
+
+pub fn event_to_string(Event) -> String
+
+pub fn expand_course(Course, Date, Array[PeriodTime]) -> Result[Array[Event], ParseError]
+
+pub fn expand_courses(Array[Course], Date, Array[PeriodTime]) -> Result[Array[Event], ParseError]
+
+pub fn find_conflicts(Array[Course]) -> Array[Conflict]
+
+pub fn fold_ics_line(String) -> String
+
+pub fn is_leap_year(Int32) -> Bool
+
+pub fn is_valid_date(Date) -> Bool
+
+pub fn make_course(String, String, String, Int32, Int32, Int32, Array[Int32]) -> Course
+
+pub fn make_date(Int32, Int32, Int32) -> Date
+
+pub fn make_time(Int32, Int32) -> TimeOfDay
+
+pub fn parse_course_line(String) -> Result[Course, ParseError]
+
+pub fn parse_period_range(String) -> Result[(Int32, Int32), ParseError]
+
+pub fn parse_weekday(String) -> Result[Int32, ParseError]
+
+pub fn parse_weeks(String) -> Result[Array[Int32], ParseError]
+
+pub fn time_to_string(TimeOfDay) -> String
+
+pub fn to_ics(Array[Event], String, String) -> String
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Conflict {
+  first : String
+  second : String
+  weekday : Int32
+  weeks : Array[Int32]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Course {
+  name : String
+  teacher : String
+  location : String
+  weekday : Int32
+  first_period : Int32
+  last_period : Int32
+  weeks : Array[Int32]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Date {
+  year : Int32
+  month : Int32
+  day : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Event {
+  course_name : String
+  teacher : String
+  location : String
+  week : Int32
+  weekday : Int32
+  date : Date
+  start : TimeOfDay
+  finish : TimeOfDay
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ParseError {
+  message : String
+  position : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct PeriodTime {
+  period : Int32
+  start : TimeOfDay
+  finish : TimeOfDay
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TimeOfDay {
+  hour : Int32
+  minute : Int32
+}
+
+// Type aliases
+
+// Traits
