@@ -1,4 +1,4 @@
-// Generated file, DON'T EDIT IT
+// Generated using `moon info`, DON'T EDIT IT
 package "lwx09089-jpg/moon-semester"
 
 import {
@@ -14,7 +14,11 @@ pub const VERSION : String = "0.1.0"
 
 pub fn date_add_days(Date, Int32) -> Date
 
+pub fn date_to_serial(Date) -> Int32
+
 pub fn date_to_string(Date) -> String
+
+pub fn days_between(Date, Date) -> Int32
 
 pub fn days_in_month(Int32, Int32) -> Int32
 
@@ -26,23 +30,41 @@ pub fn event_to_string(Event) -> String
 
 pub fn expand_course(Course, Date, Array[PeriodTime]) -> Result[Array[Event], ParseError]
 
+pub fn expand_course_adjusted(Course, Date, Array[PeriodTime], ScheduleAdjustment) -> Result[Array[Event], ParseError]
+
 pub fn expand_courses(Array[Course], Date, Array[PeriodTime]) -> Result[Array[Event], ParseError]
+
+pub fn expand_courses_adjusted(Array[Course], Date, Array[PeriodTime], ScheduleAdjustment) -> Result[Array[Event], ParseError]
 
 pub fn find_conflicts(Array[Course]) -> Array[Conflict]
 
+pub fn find_event_conflicts(Array[Event]) -> Array[EventConflict]
+
 pub fn fold_ics_line(String) -> String
+
+pub fn format_conflict_report(Array[Conflict], Date) -> String
+
+pub fn format_event_conflict_report(Array[EventConflict]) -> String
 
 pub fn is_leap_year(Int32) -> Bool
 
 pub fn is_valid_date(Date) -> Bool
 
+pub fn make_adjustment(Array[Date], Array[Makeup]) -> ScheduleAdjustment
+
 pub fn make_course(String, String, String, Int32, Int32, Int32, Array[Int32]) -> Course
 
 pub fn make_date(Int32, Int32, Int32) -> Date
 
+pub fn make_makeup(Date, Date) -> Makeup
+
 pub fn make_time(Int32, Int32) -> TimeOfDay
 
+pub fn no_adjustment() -> ScheduleAdjustment
+
 pub fn parse_course_line(String) -> Result[Course, ParseError]
+
+pub fn parse_course_lines(String) -> Result[Array[Course], ParseError]
 
 pub fn parse_period_range(String) -> Result[(Int32, Int32), ParseError]
 
@@ -53,6 +75,18 @@ pub fn parse_weeks(String) -> Result[Array[Int32], ParseError]
 pub fn time_to_string(TimeOfDay) -> String
 
 pub fn to_ics(Array[Event], String, String) -> String
+
+pub fn to_ics_tz(Array[Event], String, String, String) -> String
+
+pub fn validate_adjustment(ScheduleAdjustment) -> Result[Unit, ParseError]
+
+pub fn validate_course(Course) -> Result[Unit, ParseError]
+
+pub fn validate_periods(Array[PeriodTime]) -> Result[Unit, ParseError]
+
+pub fn weekday_absolute(Date) -> Int32
+
+pub fn weekday_of(Date, Date) -> Int32
 
 // Errors
 
@@ -96,6 +130,21 @@ pub(all) struct Event {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct EventConflict {
+  first : String
+  second : String
+  date : Date
+  start : TimeOfDay
+  finish : TimeOfDay
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Makeup {
+  from_date : Date
+  to_date : Date
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct ParseError {
   message : String
   position : Int32
@@ -106,6 +155,12 @@ pub(all) struct PeriodTime {
   period : Int32
   start : TimeOfDay
   finish : TimeOfDay
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ScheduleAdjustment {
+  cancelled : Array[Date]
+  makeups : Array[Makeup]
 }
 
 #derive(Eq, @debug.Debug)

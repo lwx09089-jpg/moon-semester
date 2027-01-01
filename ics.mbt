@@ -123,6 +123,23 @@ pub fn to_ics(
   calendar_name : String,
   dtstamp : String,
 ) -> String {
+  to_ics_tz(events, calendar_name, dtstamp, "")
+}
+
+///|
+/// Like `to_ics`, but pin events to a named time zone.
+/// `tzid` "Asia/Shanghai" emits a VTIMEZONE block (fixed UTC+8,
+/// no DST since 1991) and `DTSTART;TZID=Asia/Shanghai:...`, so
+/// the calendar stays correct when the student travels. An empty
+/// `tzid` means floating local time, exactly like `to_ics`.
+/// Other zone names are passed through as TZID without a
+/// VTIMEZONE block (most calendar apps resolve IANA names).
+pub fn to_ics_tz(
+  events : Array[Event],
+  calendar_name : String,
+  dtstamp : String,
+  tzid : String,
+) -> String {
   let buf = StringBuilder()
   let lines : Array[String] = [
     "BEGIN:VCALENDAR",
@@ -132,14 +149,26 @@ pub fn to_ics(
     "METHOD:PUBLISH",
     "X-WR-CALNAME:\{escape_ics_text(calendar_name)}",
   ]
+  if tzid == "Asia/Shanghai" {
+    lines.push("BEGIN:VTIMEZONE")
+    lines.push("TZID:Asia/Shanghai")
+    lines.push("BEGIN:STANDARD")
+    lines.push("DTSTART:19700101T000000")
+    lines.push("TZOFFSETFROM:+0800")
+    lines.push("TZOFFSETTO:+0800")
+    lines.push("TZNAME:CST")
+    lines.push("END:STANDARD")
+    lines.push("END:VTIMEZONE")
+  }
+  let tz_param = if tzid.length() > 0 { ";TZID=\{tzid}" } else { "" }
   let mut i = 0
   while i < events.length() {
     let event = events[i]
     lines.push("BEGIN:VEVENT")
     lines.push("UID:\{event_uid(event, i)}")
     lines.push("DTSTAMP:\{dtstamp}")
-    lines.push("DTSTART:\{ics_datetime(event.date, event.start)}")
-    lines.push("DTEND:\{ics_datetime(event.date, event.finish)}")
+    lines.push("DTSTART\{tz_param}:\{ics_datetime(event.date, event.start)}")
+    lines.push("DTEND\{tz_param}:\{ics_datetime(event.date, event.finish)}")
     lines.push("SUMMARY:\{escape_ics_text(event.course_name)}")
     if event.location.length() > 0 {
       lines.push("LOCATION:\{escape_ics_text(event.location)}")

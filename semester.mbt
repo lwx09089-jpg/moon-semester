@@ -180,6 +180,86 @@ fn find_period(periods : Array[PeriodTime], period : Int32) -> PeriodTime? {
 }
 
 ///|
+/// Validate a period table: unique period numbers in 1..20,
+/// real clock times, and start strictly before finish.
+pub fn validate_periods(
+  periods : Array[PeriodTime],
+) -> Result[Unit, ParseError] {
+  if periods.length() == 0 {
+    return Err(parse_error("period table is empty", 0))
+  }
+  let mut i = 0
+  while i < periods.length() {
+    let p = periods[i]
+    if p.period < 1 || p.period > 20 {
+      return Err(parse_error("period number must be 1..20", i))
+    }
+    let times_ok = p.start.hour >= 0 &&
+      p.start.hour <= 23 &&
+      p.start.minute >= 0 &&
+      p.start.minute <= 59 &&
+      p.finish.hour >= 0 &&
+      p.finish.hour <= 23 &&
+      p.finish.minute >= 0 &&
+      p.finish.minute <= 59
+    if !times_ok {
+      return Err(parse_error("invalid period clock time", i))
+    }
+    if p.start.hour * 60 + p.start.minute >=
+      p.finish.hour * 60 + p.finish.minute {
+      return Err(parse_error("period start must be before finish", i))
+    }
+    let mut j = i + 1
+    while j < periods.length() {
+      if periods[j].period == p.period {
+        return Err(parse_error("duplicate period in period table", j))
+      }
+      j = j + 1
+    }
+    i = i + 1
+  }
+  Ok(())
+}
+
+///|
+/// Validate one course record (for courses built by hand via
+/// `make_course`, bypassing the text parser): non-empty name,
+/// weekday 1..7, period range in order within 1..20, and weeks
+/// within 1..30 with no duplicates.
+pub fn validate_course(course : Course) -> Result[Unit, ParseError] {
+  if course.name.length() == 0 {
+    return Err(parse_error("course name is empty", 0))
+  }
+  if course.weekday < 1 || course.weekday > 7 {
+    return Err(parse_error("weekday must be 1..7", 0))
+  }
+  if course.first_period < 1 ||
+    course.last_period > 20 ||
+    course.first_period > course.last_period {
+    return Err(parse_error("period range must be within 1..20 and in order", 0))
+  }
+  if course.weeks.length() == 0 {
+    return Err(parse_error("course has no teaching weeks", 0))
+  }
+  let mut i = 0
+  while i < course.weeks.length() {
+    let week = course.weeks[i]
+    if week < 1 || week > 30 {
+      return Err(parse_error("teaching week must be 1..30", i))
+    }
+    let mut j = i + 1
+    while j < course.weeks.length() {
+      if course.weeks[j] == week {
+        return Err(parse_error("duplicate teaching week", j))
+      }
+      j = j + 1
+    }
+    i = i + 1
+  }
+  Ok(())
+}
+
+///|
 /// Expand one recurring course into concrete events.
 /// `first_monday` is the Monday of teaching week 1.
 pub fn expand_course(
@@ -190,11 +270,21 @@ pub fn expand_course(
   if !is_valid_date(first_monday) {
     return Err(parse_error("invalid semester start date", 0))
   }
-  if course.weekday < 1 || course.weekday > 7 {
-    return Err(parse_error("weekday must be 1..7", 0))
+  if weekday_absolute(first_monday) != 1 {
+    return Err(
+      parse_error(
+        "first_monday \{date_to_string(first_monday)} is not a Monday",
+        0,
+      ),
+    )
   }
-  if course.weeks.length() == 0 {
-    return Err(parse_error("course has no teaching weeks", 0))
+  match validate_course(course) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  match validate_periods(periods) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
   }
   let mut start = make_time(0, 0)
   let mut finish = make_time(0, 0)
@@ -256,6 +346,23 @@ fn event_before(a : Event, b : Event) -> Bool {
 }
 
 ///|
+/// In-place insertion sort by date then start time: a semester
+/// has at most a few hundred events.
+fn sort_events(all : Array[Event]) -> Unit {
+  let mut a = 1
+  while a < all.length() {
+    let key = all[a]
+    let mut b = a - 1
+    while b >= 0 && event_before(key, all[b]) {
+      all[b + 1] = all[b]
+      b = b - 1
+    }
+    all[b + 1] = key
+    a = a + 1
+  }
+}
+
+///|
 /// Expand several courses and return all events sorted by date
 /// and start time. Fails on the first invalid course.
 pub fn expand_courses(
@@ -286,18 +393,7 @@ pub fn expand_courses(
   match failure {
     Some(e) => Err(e)
     None => {
-      // Insertion sort: a semester has at most a few hundred events.
-      let mut a = 1
-      while a < all.length() {
-        let key = all[a]
-        let mut b = a - 1
-        while b >= 0 && event_before(key, all[b]) {
-          all[b + 1] = all[b]
-          b = b - 1
-        }
-        all[b + 1] = key
-        a = a + 1
-      }
+      sort_events(all)
       Ok(all)
     }
   }

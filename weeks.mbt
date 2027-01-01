@@ -212,8 +212,19 @@ pub fn parse_weekday(input : String) -> Result[Int32, ParseError] {
       return Ok(6)
     } else if c == '日' || c == '天' {
       return Ok(7)
-    } else if code >= 49 && code <= 55 {
-      return Ok(code - 48)
+    } else if code >= 48 && code <= 57 {
+      // A bare digit is fine ("2"), a multi-digit number is not
+      // a weekday ("12" must not silently become Monday).
+      if i + 1 < len {
+        let next = input.get_char(i + 1).unwrap_or('\u{0}').to_int()
+        if next >= 48 && next <= 57 {
+          return Err(parse_error("unrecognized weekday: \{input}", i))
+        }
+      }
+      if code >= 49 && code <= 55 {
+        return Ok(code - 48)
+      }
+      return Err(parse_error("weekday digit must be 1..7: \{input}", i))
     } else if code >= 0xFF11 && code <= 0xFF17 {
       return Ok(code - 0xFF10)
     }
@@ -413,5 +424,48 @@ pub fn parse_course_line(input : String) -> Result[Course, ParseError] {
           weeks,
         ),
       )
+  }
+}
+
+///|
+/// Parse a whole pasted timetable: one course per line, blank
+/// lines and lines starting with '#' are skipped. On failure the
+/// error position is the 1-based line number, so the student can
+/// find the offending line in what they pasted.
+pub fn parse_course_lines(input : String) -> Result[Array[Course], ParseError] {
+  let courses : Array[Course] = []
+  let len = input.length()
+  let mut line_no = 1
+  let mut buf = StringBuilder()
+  let mut i = 0
+  let mut failure : ParseError? = None
+  while i <= len {
+    let at_end = i == len
+    let c = if at_end { '\n' } else { input.get_char(i).unwrap_or('\u{0}') }
+    if c == '\n' {
+      let line = trim_field(buf.to_string())
+      buf = StringBuilder()
+      match failure {
+        Some(_) => ()
+        None =>
+          if line.length() > 0 && !line.has_prefix("#") {
+            match parse_course_line(line) {
+              Ok(course) => courses.push(course)
+              Err(e) =>
+                failure = Some(
+                  parse_error("line \{line_no}: \{e.message}", line_no),
+                )
+            }
+          }
+      }
+      line_no = line_no + 1
+    } else if c != '\r' {
+      buf.write_char(c)
+    }
+    i = i + 1
+  }
+  match failure {
+    Some(e) => Err(e)
+    None => Ok(courses)
   }
 }

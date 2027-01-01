@@ -90,7 +90,10 @@ parse_course_line(line)            -> Result[Course, ParseError]
 expand_courses(courses, first_monday, default_periods())
                                    -> Result[Array[Event], ParseError]
 find_conflicts(courses)            -> Array[Conflict]
-to_ics(events, "2026秋课表", "20260901T000000Z") -> String
+expand_courses_adjusted(courses, first_monday, periods, adjustment)
+                                   -> Result[Array[Event], ParseError]
+to_ics_tz(events, "2026秋课表", "20260901T000000Z", "Asia/Shanghai")
+                                   -> String
 ```
 
 `first_monday` 是第 1 教学周的周一日期，用 `make_date(2026, 9, 7)`
@@ -107,7 +110,13 @@ to_ics(events, "2026秋课表", "20260901T000000Z") -> String
 | `parse_course_line(String) -> Result[Course, ParseError]` | 一行课表文本 → `Course` |
 | `expand_course / expand_courses` | 按学期起始周一展开为具体 `Event` 列表（已排序） |
 | `find_conflicts(Array[Course]) -> Array[Conflict]` | 同星期、节次重叠且周次有交集的课程对（含冲突周次） |
-| `to_ics(events, calendar_name, dtstamp) -> String` | RFC 5545 子集 `.ics` 文本（CRLF、转义、75 字节折行） |
+| `to_ics / to_ics_tz(events, name, dtstamp, tzid)` | RFC 5545 子集 `.ics`（CRLF、转义、75 字节折行；`Asia/Shanghai` 带 VTIMEZONE，空 tzid 为浮动时间） |
+| `parse_course_lines(String)` | 整张课表批量解析，跳过空行/`#` 注释，错误带行号 |
+| `make_adjustment(cancelled, makeups)` / `expand_*_adjusted` | 调休/停课：取消日期跳过、补课移到目标日（星期随新日期） |
+| `find_event_conflicts(events)` | 具体日期+时钟重叠冲突（抓调休撞课） |
+| `format_conflict_report / format_event_conflict_report` | 带具体日期的人读冲突报告 |
+| `validate_course / validate_periods / validate_adjustment` | 手工构造数据的校验（节次顺序、周次去重、节次表合法性等） |
+| `weekday_absolute / weekday_of / days_between` | 绝对星期与日期差（闰年/跨年精确） |
 | `escape_ics_text / fold_ics_line` | ICS 文本转义与折行 |
 | `date_add_days / date_to_string / time_to_string` | 日期算术与格式化（闰年正确） |
 | `default_periods() -> Array[PeriodTime]` | 常见 12 节作息表 |
@@ -125,12 +134,14 @@ to_ics(events, "2026秋课表", "20260901T000000Z") -> String
 2. **展开而非 RRULE**：每个具体上课日生成一个 `VEVENT`。单双周
    用 RRULE 需要 `INTERVAL=2` 加例外日期，容易在不同日历 App
    里表现不一致；展开后语义最直白，文件略大但一学期仅数百事件。
-3. **浮动本地时间**：`DTSTART:20260908T100000` 不带时区。课表
-   语义是「校园本地 10:00」，带时区反而会在旅行时错位。
+3. **时间可选带时区**：默认浮动本地时间
+   `DTSTART:20260908T100000`（校园本地语义）；需要旅行不错位时
+   用 `to_ics_tz(..., "Asia/Shanghai")` 输出 VTIMEZONE + TZID。
 4. **手写解析器而非正则**：MoonBit core 无正则；先把全角/装饰
    字符规范化为字符码数组，再做小解析器，错误位置可定位。
-5. **不做教务抓取、不做调休数据库**：各校系统差异无底洞；
-   调休/停课排除表列入路线图作为可选输入。
+5. **不做教务抓取、不内置调休数据库**：各校系统与每学期通知
+   差异无底洞；调休/停课作为可选输入数据传入
+   （`ScheduleAdjustment`），库只负责正确应用它。
 
 更完整的设计说明见 `docs/DESIGN.md`。
 
@@ -148,7 +159,7 @@ moon test
 
 ## 路线图 / Roadmap
 
-- [ ] 调休/停课日期排除表（传入日期集合，展开时跳过）
+- [x] 调休/停课日期排除与补课移动（含调休撞课检测）
 - [ ] 考试周事件与自定义事件合并导出
 - [ ] 教务导出 CSV 的列映射预设
 - [ ] JSON 输入/输出
